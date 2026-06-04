@@ -1,0 +1,10 @@
+{
+  "title": "Recipes",
+  "description": "Use Mongster in real application setups.",
+  "pages": [
+    "with-hono",
+    "with-tanstack-start",
+    "with-fresh-deno",
+    "with-next-jsx"
+  ]
+}

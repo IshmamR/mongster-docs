@@ -1,0 +1,15 @@
+{
+  "title": "Guides",
+  "description": "Learn the building blocks of Mongster in detail.",
+  "pages": [
+    "schema",
+    "data-types",
+    "connection",
+    "model",
+    "querying",
+    "populate",
+    "aggregation",
+    "hooks",
+    "transactions"
+  ]
+}

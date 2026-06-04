@@ -1,0 +1,41 @@
+---
+title: Errors
+description: The error types Mongster uses for validation, queries, and runtime failures
+---
+
+All Mongster errors inherit from `MongsterError`. The specialized classes let you handle failures at the right level without pattern-matching raw strings.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { MongsterError, ValidationError } from "mongster";
+
+try {
+  throw new ValidationError("Email is required");
+} catch (error) {
+  if (error instanceof ValidationError) {
+    console.error(error.message);
+  }
+
+  if (error instanceof MongsterError) {
+    console.error(error.code, error.message);
+  }
+}
+```
+
+## Error classes
+
+| Error              | Typical cause                                                   |
+| ------------------ | --------------------------------------------------------------- |
+| `SchemaError`      | Invalid input for a schema field                                |
+| `ValidationError`  | Invalid update operators or schema validation failure           |
+| `QueryError`       | Invalid query builder usage or populate / aggregation misuse    |
+| `ConnectionError`  | Missing URI or failed database connection                       |
+| `TransactionError` | A transaction callback failed or the session could not complete |
+| `IndexSyncError`   | Index normalization or syncing failed                           |
+
+## When to catch what
+
+- Catch `ValidationError` when you want to return a user-facing input error.
+- Catch `ConnectionError` during startup and fail fast.
+- Catch `MongsterError` when you want one fallback for every library-specific failure.

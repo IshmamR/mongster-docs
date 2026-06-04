@@ -1,0 +1,10 @@
+{
+  "title": "API",
+  "description": "Reference pages for Mongster's core exports.",
+  "pages": [
+    "client",
+    "schema-builder",
+    "model",
+    "errors"
+  ]
+}

@@ -1,0 +1,49 @@
+---
+title: Schema Builder
+description: Build schemas with `M` and infer types from the same definition
+---
+
+The schema builder is the heart of Mongster. It gives you a typed way to describe collection shapes, validation rules, defaults, indexes, and timestamps.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M, defineSchema } from "mongster";
+
+const userSchema = defineSchema({
+  name: M.string().min(1),
+  email: M.string().uniqueIndex(),
+  age: M.number().min(0).optional(),
+}).withTimestamps();
+
+type User = M.infer<typeof userSchema>;
+type CreateUser = M.inferInput<typeof userSchema>;
+```
+
+## Top-level exports
+
+- `M`: the builder namespace
+- `defineSchema(shape)`: equivalent to `M.schema(shape)`
+- `M.infer<typeof schema>`: stored document type
+- `M.inferInput<typeof schema>`: create and insert input type
+
+## Builder methods
+
+| Category   | Methods                                                                |
+| ---------- | ---------------------------------------------------------------------- |
+| Primitives | `string`, `number`, `boolean`, `date`                                  |
+| BSON       | `objectId`, `decimal`, `binary`                                        |
+| Composites | `object`, `array`, `tuple`, `fixedArrayOf`, `union`, `oneOf`, `schema` |
+
+## Common field chainers
+
+- Validation: `min`, `max`, `enum`, `match`, `validate`
+- Shape modifiers: `optional`, `nullable`
+- Defaults: `default`, `defaultFn`
+- Index metadata: `index`, `uniqueIndex`, `sparseIndex`, `partialIndex`, `hashedIndex`, `textIndex`, `ttl`, `expires`
+
+## Schema-level helpers
+
+- `withTimestamps()`
+- `addIndex()`
+- `pre()` and `post()`

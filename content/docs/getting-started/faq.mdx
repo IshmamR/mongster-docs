@@ -1,0 +1,56 @@
+---
+title: FAQ
+description: Frequently asked questions
+---
+
+## Does Mongster replace the MongoDB driver?
+
+No. Mongster is built on top of the official MongoDB Node.js driver. The point is to keep MongoDB semantics visible while adding runtime validation, type inference, hooks, populate, and typed aggregation helpers.
+
+## Can I use multiple databases?
+
+Yes. Use `MongsterClient` when you want separate client instances or distinct database lifecycles.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M, MongsterClient } from "mongster";
+
+const analyticsClient = new MongsterClient();
+const appClient = new MongsterClient();
+
+const eventSchema = M.schema({
+  name: M.string(),
+  createdAt: M.date().defaultFn(() => new Date()),
+});
+
+const Event = analyticsClient.model("events", eventSchema);
+
+await analyticsClient.connect("mongodb://127.0.0.1:27017/analytics");
+await appClient.connect("mongodb://127.0.0.1:27017/app");
+
+await analyticsClient.getDb().collection("events").insertOne({
+  name: "page_view",
+  createdAt: new Date(),
+});
+```
+
+## Can I mix Mongster with raw driver calls?
+
+Yes. Models expose `getCollection()`, and clients expose `getClient()` and `getDb()`. That means you can keep most of your code in Mongster and drop to the raw driver when a workflow is easier to express directly.
+
+## Do transactions require a replica set?
+
+Yes. That is a MongoDB requirement, not a Mongster-specific one. The same applies whether you use `mongster.transaction()` or manage sessions yourself.
+
+## Does populate work for any field shape?
+
+Not yet. Populate currently works on top-level fields declared as `M.objectId().ref(() => Model)`. Array refs and nested populate paths are not supported yet.
+
+## Are `findOne()` and `findById()` plain promises?
+
+They are thenable query builders. You can `await` them directly, but you can also keep chaining before execution.
+
+## Does Mongster support Bun or Deno?
+
+Yes. The published package targets Node.js first, but the API is small and runtime-friendly enough to work in Bun and Deno setups as well.

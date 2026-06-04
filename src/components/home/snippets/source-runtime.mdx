@@ -1,0 +1,24 @@
+```ts
+import { ObjectId } from "mongodb";
+import { M, model } from "mongster";
+
+const userSchema = M.schema({
+  name: M.string().min(1),
+});
+const UserModel = model("users", userSchema);
+
+const todoSchema = M.schema({
+  title: M.string().min(1).max(200), // [!code highlight]
+  completed: M.boolean().default(false), // [!code highlight]
+  ownerId: M.objectId().ref(() => UserModel), // [!code highlight]
+  slug: M.string().uniqueIndex(), // [!code highlight]
+}).withTimestamps(); // [!code highlight]
+
+const TodoModel = model("todos", todoSchema);
+
+await TodoModel.createOne({
+  title: "Ship docs",
+  slug: "ship-docs",
+  ownerId: new ObjectId("64f8e6a25e6f0a1c2d3b4e5f"),
+});
+```

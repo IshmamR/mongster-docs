@@ -1,0 +1,36 @@
+---
+title: With Fresh (Deno)
+description: Keep Mongster in a shared server module and call it from route handlers
+---
+
+Fresh is a good fit when you want lightweight server rendering and clear route boundaries. The easiest setup is to keep your Mongster client and models in one shared module, then import them into Fresh route handlers.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M, MongsterClient } from "mongster";
+
+const db = new MongsterClient();
+
+const noteSchema = M.schema({
+  title: M.string(),
+  body: M.string(),
+});
+
+export const Note = db.model("notes", noteSchema);
+
+let connected = false;
+
+export async function ensureDb() {
+  if (connected) return;
+  await db.connect("mongodb://127.0.0.1:27017/fresh-app");
+  connected = true;
+}
+
+export async function createNote(title: string, body: string) {
+  await ensureDb();
+  return Note.createOne({ title, body });
+}
+```
+
+In Deno, install the packages through npm compatibility and import them with `npm:mongster` and `npm:mongodb` in your actual Fresh project. The Mongster-side structure stays the same.

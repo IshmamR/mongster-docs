@@ -1,0 +1,10 @@
+{
+  "title": "Migrations",
+  "description": "Move to Mongster from other MongoDB tooling.",
+  "pages": [
+    "from-mongoose",
+    "from-papr",
+    "from-prisma",
+    "from-typegoose"
+  ]
+}

@@ -1,0 +1,22 @@
+---
+title: API Overview
+description: High-level reference for Mongster's core exports
+---
+
+Mongster has a deliberately small public surface.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M, MongsterClient, MongsterError, ValidationError, model, mongster } from "mongster";
+```
+
+## The main parts
+
+- Schema layer: `M`, `defineSchema`, `M.infer`, and `M.inferInput`.
+- Client layer: `mongster` and `MongsterClient`.
+- Model layer: `model(name, schema)` and `client.model(name, schema)`.
+- Runtime layer: query builders, populate, aggregation, hooks, and transactions.
+- Error layer: `MongsterError` plus specialized error classes.
+
+Use the pages in this section when you need a quick reference for the shape of an export. Use the guides when you want a workflow or design explanation.

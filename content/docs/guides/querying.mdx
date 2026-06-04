@@ -1,0 +1,78 @@
+---
+title: Querying
+description: Play with your data
+---
+
+Mongster queries stay close to MongoDB. The main difference is that projections, populate, sorting, and a few other helpers stay typed.
+
+## Read queries
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+const todoSchema = M.schema({
+  title: M.string(),
+  completed: M.boolean().default(false),
+  ownerId: M.objectId(),
+  tags: M.array(M.string()).default([]),
+}).withTimestamps();
+export const Todo = model("todos", todoSchema);
+
+// @filename: querying.ts
+import { ObjectId } from "mongodb";
+// ---cut-before---
+import { Todo } from "./models";
+
+const ownerId = new ObjectId();
+
+const query = Todo.find({ ownerId, completed: false })
+  .include(["title", "tags", "createdAt"])
+  .sort({ createdAt: -1 })
+  .skip(10)
+  .limit(20);
+
+const todos = await query;
+```
+
+`find()`, `findOne()`, and `findById()` return thenable query builders. You can `await` them directly, but you can also keep building the query before it runs.
+
+## Updates and counts
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+const todoSchema = M.schema({
+  title: M.string(),
+  completed: M.boolean().default(false),
+  ownerId: M.objectId(),
+  tags: M.array(M.string()).default([]),
+}).withTimestamps();
+export const Todo = model("todos", todoSchema);
+
+// @filename: writes.ts
+import { ObjectId } from "mongodb";
+const todoId = new ObjectId();
+// ---cut-before---
+import { Todo } from "./models";
+
+await Todo.updateOne({ _id: todoId }, { $set: { completed: true }, $push: { tags: "done" } });
+
+const updated = await Todo.findById(todoId);
+const total = await Todo.count({ completed: true });
+const owners = await Todo.distinct("ownerId", { completed: true });
+```
+
+## Common helpers
+
+- `include()` and `exclude()` for typed projections.
+- `project()` when you want to pass a projection record yourself.
+- `sort()`, `skip()`, and `limit()` for cursor shaping.
+- `count()`, `estimatedCount()`, and `distinct()` for collection summaries.
+
+Populate has its own guide because refs come with a few important limitations.

@@ -1,0 +1,48 @@
+---
+title: With TanStack Start
+description: Use Mongster inside server functions and keep the client bundle clean
+---
+
+TanStack Start already separates server-only code well, which makes Mongster integration straightforward. Connect in a shared server module and call your models inside `createServerFn()` handlers.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { createServerFn } from "@tanstack/react-start";
+import { M, model, mongster } from "mongster";
+
+const todoSchema = M.schema({
+  title: M.string().min(1),
+  completed: M.boolean().default(false),
+}).withTimestamps();
+
+const Todo = model("todos", todoSchema);
+
+let connected = false;
+
+async function ensureDb() {
+  if (connected) return;
+  await mongster.connect("mongodb://127.0.0.1:27017/start-app");
+  connected = true;
+}
+
+export const createTodo = createServerFn({ method: "POST" })
+  .inputValidator((input: { title: string }) => input)
+  .handler(async ({ data }) => {
+    await ensureDb();
+
+    const todo = await Todo.createOne({
+      title: data.title,
+    });
+
+    return todo
+      ? {
+          id: todo._id.toHexString(),
+          title: todo.title,
+          completed: todo.completed,
+        }
+      : null;
+  });
+```
+
+This keeps Mongster on the server side only, while still giving your UI a typed server-function boundary.

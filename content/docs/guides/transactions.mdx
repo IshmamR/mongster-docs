@@ -1,0 +1,75 @@
+---
+title: Transactions
+description: All or Nothing
+---
+
+Mongster wraps MongoDB transactions with automatic commit and rollback handling. The recommended flow is to use transaction-scoped models through `ctx.use(Model)`.
+
+> [!IMPORTANT]
+> Transactions require a replica set or compatible sharded deployment.
+
+## Recommended: `ctx.use(Model)`
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+const accountSchema = M.schema({
+  email: M.string().uniqueIndex(),
+  balance: M.number().default(0),
+});
+export const Account = model("accounts", accountSchema);
+const ledgerSchema = M.schema({
+  accountId: M.objectId(),
+  amount: M.number(),
+  kind: M.string().enum(["credit", "debit"]),
+});
+export const Ledger = model("ledger_entries", ledgerSchema);
+
+// @filename: transfer.ts
+// ---cut-before---
+import { mongster } from "mongster";
+import { Account, Ledger } from "./models";
+
+await mongster.transaction(async (ctx) => {
+  const TxAccount = ctx.use(Account);
+  const TxLedger = ctx.use(Ledger);
+
+  const source = await TxAccount.findOne({ email: "alice@example.com" });
+  if (!source) throw new Error("Missing source account");
+
+  await TxAccount.updateOne({ _id: source._id }, { $inc: { balance: -50 } });
+
+  await TxLedger.createOne({
+    accountId: source._id,
+    amount: 50,
+    kind: "debit",
+  });
+});
+```
+
+## Manual session management
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { mongster } from "mongster";
+
+const session = await mongster.startSession();
+
+try {
+  await session.withTransaction(async () => {
+    // pass { session } into model calls here when you want full manual control
+  });
+} finally {
+  await session.endSession();
+}
+```
+
+## When to use which style
+
+- Use `mongster.transaction()` for most application code.
+- Use manual sessions when you need lower-level orchestration around the MongoDB driver.
+- Keep all related writes inside the same callback so the transaction boundary stays obvious.

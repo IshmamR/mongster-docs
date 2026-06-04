@@ -1,4 +1,4 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { createServerFn } from "@tanstack/react-start";
 import { slugsToMarkdownPath, source } from "@/lib/source";
@@ -18,6 +18,15 @@ import { Suspense } from "react";
 import { useMDXComponents } from "@/components/mdx";
 
 export const Route = createFileRoute("/docs/$")({
+  beforeLoad: ({ params }) => {
+    if (!params._splat) {
+      throw redirect({
+        to: "/docs/$",
+        params: { _splat: "getting-started/quick-start" },
+        replace: true,
+      });
+    }
+  },
   component: Page,
   loader: async ({ params }) => {
     const slugs = params._splat?.split("/") ?? [];
@@ -46,16 +55,16 @@ const clientLoader = browserCollections.docs.createClientLoader({
   component(
     { toc, frontmatter, default: MDX },
     // you can define props for the component
-    {
-      markdownUrl,
-      path,
-    }: {
-      markdownUrl: string;
-      path: string;
-    },
+    { markdownUrl, path }: { markdownUrl: string; path: string },
   ) {
+    const tocOptions = { style: "clerk" } as const;
+
     return (
-      <DocsPage toc={toc}>
+      <DocsPage
+        toc={toc}
+        tableOfContent={tocOptions}
+        tableOfContentPopover={tocOptions}
+      >
         <DocsTitle>{frontmatter.title}</DocsTitle>
         <DocsDescription>{frontmatter.description}</DocsDescription>
         <div className="flex flex-row gap-2 items-center border-b -mt-4 pb-6">

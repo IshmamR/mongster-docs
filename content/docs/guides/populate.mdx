@@ -1,0 +1,56 @@
+---
+title: Populate
+description: Get mapped data all in a single query
+---
+
+Populate starts with an explicit ref. Mongster does not infer relationships from naming conventions or separate relation metadata.
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+
+const userSchema = M.schema({
+  name: M.string(),
+  email: M.string(),
+});
+
+export const User = model("users", userSchema);
+
+const postSchema = M.schema({
+  title: M.string(),
+  authorId: M.objectId().ref(() => User),
+});
+
+export const Post = model("posts", postSchema);
+
+// @filename: populate.ts
+// ---cut-before---
+import { Post } from "./models";
+
+const posts = await Post.find({}).populate("authorId", {
+  select: ["name", "email"],
+  excludeId: false,
+});
+
+console.log(posts[0].authorId);
+//                     ^?
+```
+
+## Rules to remember
+
+- The field must be declared as `M.objectId().ref(() => Model)`.
+- Populate currently works on top-level ref fields only.
+- Array refs are not populatable yet.
+- Nested populate paths are not supported.
+- If the lookup does not match anything, Mongster normalizes the populated field back to `null`.
+
+## Select only what you need
+
+Use `select` to limit fields from the populated document and `excludeId` when you want to omit `_id` from the populated payload.
+
+## `ref()` is terminal for now
+
+At the moment, `.ref()` is the end of the chain. Do not add `optional()`, `nullable()`, `default()`, or `defaultFn()` after it.

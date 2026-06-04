@@ -4,8 +4,7 @@ import {
   Outlet,
   Scripts,
 } from "@tanstack/react-router";
-import * as React from "react";
-import appCss from "@/styles/app.css?url";
+import "@/styles/app.css";
 import { RootProvider } from "fumadocs-ui/provider/tanstack";
 
 export const Route = createRootRoute({
@@ -19,10 +18,9 @@ export const Route = createRootRoute({
         content: "width=device-width, initial-scale=1",
       },
       {
-        title: "Fumadocs on TanStack Start",
+        title: "Mongster",
       },
     ],
-    links: [{ rel: "stylesheet", href: appCss }],
   }),
   component: RootComponent,
 });

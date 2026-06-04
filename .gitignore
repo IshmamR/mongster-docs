@@ -16,3 +16,10 @@ node_modules
 .tanstack
 
 .source
+
+.kilo
+
+!.env.template
+.env*
+
+test.ts

@@ -1,0 +1,307 @@
+---
+title: Quick Start
+description: Build a todo list application with Mongster
+---
+
+To get started with Mongster, install the official MongoDB Node.js driver and the Mongster package.
+
+```npm
+npm i mongodb mongster
+```
+
+Let's build a todo list application with two schemas: `User` and `Todo`. This example demonstrates the core Mongster features including schema definition, type inference, relationships, querying, and CRUD operations.
+
+## Define Your Schemas [step]
+
+Mongster gives you a "zod-like" schema builder which is intuitive, and DX friendly.
+
+### User schema
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M, model } from "mongster";
+
+const userSchema = M.schema({
+  name: M.string().min(1).max(100),
+  email: M.string()
+    .match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/) // DO NOT use this RegEx in production!!!
+    .uniqueIndex(),
+}).withTimestamps();
+
+export const UserModel = model("users", userSchema);
+```
+
+### Todo schema
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M, model } from "mongster";
+const userSchema = M.schema({
+  name: M.string().min(1).max(100),
+  email: M.string().uniqueIndex(),
+}).withTimestamps();
+const UserModel = model("users", userSchema);
+// ---cut-before---
+
+const todoSchema = M.schema({
+  title: M.string().min(1).max(200),
+  completed: M.boolean().default(false),
+  dueDate: M.date().optional(),
+  userId: M.objectId().ref(() => UserModel), // [!code highlight]
+}).withTimestamps();
+
+export const TodoModel = model("todos", todoSchema);
+```
+
+### Infer types from your schema
+
+Mongster let's you infer the document type inside database, what the input expects when creating a model and a few more helper types.
+All from a single schema!
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M, model } from "mongster";
+const userSchema = M.schema({
+  name: M.string().min(1).max(100),
+  email: M.string().uniqueIndex(),
+}).withTimestamps();
+const UserModel = model("users", userSchema);
+const todoSchema = M.schema({
+  title: M.string().min(1).max(200),
+  completed: M.boolean().default(false),
+  dueDate: M.date().optional(),
+  userId: M.objectId().ref(() => UserModel),
+}).withTimestamps();
+const TodoModel = model("todos", todoSchema);
+
+// ---cut-before---
+type User = M.infer<typeof userSchema>;
+type CreateUser = M.inferInput<typeof userSchema>;
+
+type Todo = M.infer<typeof todoSchema>;
+type CreateTodo = M.inferInput<typeof todoSchema>;
+```
+
+## Connect to MongoDB [step]
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { mongster } from "mongster";
+
+await mongster.connect("mongodb://127.0.0.1:27017/todolist", {
+  autoIndex: { syncOnConnect: true }, // Automatically sync indexes from your schema definitions
+});
+```
+
+<Callout type="warn">
+  On production, you may want to turn off autoIndex to not hammer the indexing every time your
+  server starts.
+</Callout>
+
+## Create some documents [step]
+
+Let's create a user and some todo's against that user document.
+
+### Creating a user
+
+```ts twoslash
+// @strict: true
+// @types: node
+// @filename: models.ts
+import { M, model } from "mongster";
+const userSchema = M.schema({
+  name: M.string().min(1).max(100),
+  email: M.string().uniqueIndex(),
+}).withTimestamps();
+export const UserModel = model("users", userSchema);
+const todoSchema = M.schema({
+  title: M.string().min(1).max(200),
+  completed: M.boolean().default(false),
+  userId: M.objectId().ref(() => UserModel),
+}).withTimestamps();
+export const TodoModel = model("todos", todoSchema);
+
+// @filename: create-user.ts
+// ---cut-before---
+import { UserModel } from "./models";
+
+const user = await UserModel.createOne({
+  name: "Ishmam Rahman",
+  email: "ishmam@yahoo.com",
+});
+```
+
+### Creating todos
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { ObjectId } from "mongodb";
+import { M, model } from "mongster";
+const userSchema = M.schema({
+  name: M.string().min(1).max(100),
+  email: M.string().uniqueIndex(),
+}).withTimestamps();
+const UserModel = model("users", userSchema);
+const todoSchema = M.schema({
+  title: M.string().min(1).max(200),
+  completed: M.boolean().default(false),
+  userId: M.objectId().ref(() => UserModel),
+}).withTimestamps();
+const TodoModel = model("todos", todoSchema);
+const user = {
+  _id: new ObjectId(),
+  name: "Alice in wonderfuck",
+  email: "whatever@mail.cc",
+  createdAt: new Date(),
+  updatedAt: new Date(),
+};
+// ---cut-before---
+const todos = await TodoModel.createMany([
+  {
+    userId: user._id,
+    title: "Buy groceries",
+  },
+  {
+    userId: user._id,
+    title: "Cook",
+  },
+]);
+
+console.log(todos[0].completed); // Should print `false`
+```
+
+## Query Todos with Populate [step]
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+import { M, model } from "mongster";
+const userSchema = M.schema({
+  name: M.string().min(1).max(100),
+  email: M.string().uniqueIndex(),
+}).withTimestamps();
+const UserModel = model("users", userSchema);
+const todoSchema = M.schema({
+  title: M.string().min(1).max(200),
+  completed: M.boolean().default(false),
+  userId: M.objectId().ref(() => UserModel),
+}).withTimestamps();
+const TodoModel = model("todos", todoSchema);
+// ---cut-before---
+// Find all incomplete todos
+const todos = await TodoModel.find({ completed: false })
+  .include(["title", "createdAt"])
+  .sort({ createdAt: -1 })
+  .limit(10);
+
+// You can also populate the user reference with proper type casting!
+const todosWithUser = await TodoModel.find({ completed: true })
+  // prettier-ignore
+  .populate("userId", {
+    select: ["name", "email"],
+    excludeId: false,
+  });
+```
+
+## Aggregations [step]
+
+You can also do typed aggregations with your models. Let's query a leaderboard based on completed todos.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M, model } from "mongster";
+const userSchema = M.schema({
+  name: M.string().min(1).max(100),
+  email: M.string().uniqueIndex(),
+}).withTimestamps();
+const UserModel = model("users", userSchema);
+const todoSchema = M.schema({
+  title: M.string().min(1).max(200),
+  completed: M.boolean().default(false),
+  userId: M.objectId().ref(() => UserModel),
+}).withTimestamps();
+const TodoModel = model("todos", todoSchema);
+
+// ---cut-before---
+const leaderboard = await TodoModel.aggregate()
+  .match({ completed: true })
+  .group("$userId", {
+    completedCount: { $sum: 1 },
+  })
+  .lookup({
+    from: UserModel,
+    localField: "_id",
+    foreignField: "_id",
+    as: "user",
+  })
+  .unwind("$user")
+  .project({
+    userName: "$user.name",
+    userEmail: "$user.email",
+    completedCount: 1,
+  })
+  .sort({ completedCount: -1 });
+```
+
+<Callout type="warn">
+  Keep in mind that not all aggregation pipeline is supported by the typed builder methods. If your
+  use-case needs more than what the library provides, you can use the `aggregation().raw()` method
+  with your own type-casting.
+</Callout>
+
+## Update and Delete [step]
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { ObjectId } from "mongodb";
+import { M, model } from "mongster";
+const userSchema = M.schema({
+  name: M.string().min(1).max(100),
+  email: M.string().uniqueIndex(),
+}).withTimestamps();
+const UserModel = model("users", userSchema);
+const todoSchema = M.schema({
+  title: M.string().min(1).max(200),
+  completed: M.boolean().default(false),
+  userId: M.objectId().ref(() => UserModel),
+}).withTimestamps();
+const TodoModel = model("todos", todoSchema);
+const todoId = new ObjectId();
+
+// ---cut-before---
+// Mark a todo as complete
+const updated = await TodoModel.updateOne(
+  { _id: todoId },
+  {
+    $set: { completed: true },
+  },
+);
+console.log(updated?.matchedCount); // should be 1 if succeeds
+
+// Or use findOneAndUpdate to get the updated document
+const updatedTodo = await TodoModel.findOneAndUpdate(
+  { _id: todoId },
+  { $set: { completed: true } },
+);
+console.log(updatedTodo?.completed); // should be true
+
+// Delete a todo
+const deleted = await TodoModel.deleteOne({ _id: todoId });
+
+// Delete all completed todos
+await TodoModel.deleteMany({ completed: true });
+```
+
+##
+
+Congrats! That is the basics of Mongster.
+
+For more cool stuff, read through the docs.

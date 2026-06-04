@@ -1,0 +1,72 @@
+---
+title: Data Types
+description: Primitives, BSON helpers, and composite shapes
+---
+
+Mongster gives you a small set of schema builders that map well to MongoDB data while keeping the resulting TypeScript types precise.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { Binary, Decimal128 } from "mongodb";
+import { M } from "mongster";
+
+const assetSchema = M.schema({
+  name: M.string().min(1).max(120),
+  size: M.number().min(0),
+  published: M.boolean().default(false),
+  expiresAt: M.date().optional(),
+  ownerId: M.objectId(),
+  checksum: M.binary().min(16),
+  price: M.decimal().default(Decimal128.fromString("0.00")),
+  tags: M.array(M.string()).default([]),
+  coordinates: M.tuple([M.number(), M.number()]),
+  metadata: M.object({
+    source: M.string(),
+    notes: M.string().optional(),
+  }),
+  state: M.union(M.string().enum(["draft", "live"]), M.number().enum([0, 1])),
+});
+
+type Asset = M.infer<typeof assetSchema>;
+type CreateAsset = M.inferInput<typeof assetSchema>;
+
+const emptyPayload = new Binary(Buffer.from("1234567890abcdef"));
+```
+
+## Core builders
+
+| Builder        | Use for                | Common methods                                         |
+| -------------- | ---------------------- | ------------------------------------------------------ |
+| `M.string()`   | text values            | `min`, `max`, `enum`, `match`, `default`, `defaultFn`  |
+| `M.number()`   | numeric values         | `min`, `max`, `enum`, `default`, `defaultFn`           |
+| `M.boolean()`  | booleans               | `default`, `defaultFn`                                 |
+| `M.date()`     | dates and timestamps   | `min`, `max`, `ttl`, `expires`, `default`, `defaultFn` |
+| `M.objectId()` | MongoDB object ids     | `default`, `defaultFn`, `ref`                          |
+| `M.decimal()`  | `Decimal128` values    | `default`, `defaultFn`                                 |
+| `M.binary()`   | `Binary` / buffer data | `min`, `max`, `bsonSubType`, `default`, `defaultFn`    |
+
+## Composite builders
+
+- `M.object(shape)` for embedded documents.
+- `M.array(schema)` for lists.
+- `M.tuple([...])` or `M.fixedArrayOf(...)` for fixed-position arrays.
+- `M.union(...)` or `M.oneOf([...])` when a field can take multiple shapes.
+
+## Modifiers and validation
+
+- Use `optional()` when a field may be omitted entirely.
+- Use `nullable()` when `null` is a valid stored value.
+- Use `validate()` when you need a custom runtime rule.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M } from "mongster";
+
+const slugSchema = M.string().validate((value) => value.includes("-"), "Slug must contain a dash");
+```
+
+## Refs are explicit
+
+Use `M.objectId().ref(() => Model)` when a field points at another Mongster model. At the moment, `.ref()` is terminal, so do not chain `optional()`, `nullable()`, or defaults after it.

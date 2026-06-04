@@ -1,0 +1,47 @@
+---
+title: With Hono
+description: Keep connection setup outside the request path and reuse typed models in handlers
+---
+
+Hono works well with Mongster because both prefer small, explicit building blocks. The main rule is the same as any other server: connect once during boot, then reuse the model in route handlers.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M, model, mongster } from "mongster";
+
+const todoSchema = M.schema({
+  title: M.string().min(1),
+  done: M.boolean().default(false),
+}).withTimestamps();
+
+const Todo = model("todos", todoSchema);
+
+let connected = false;
+
+export async function ensureDb() {
+  if (connected) return;
+  await mongster.connect("mongodb://127.0.0.1:27017/hono-app");
+  connected = true;
+}
+
+type HonoContext<T> = {
+  req: { json(): Promise<T> };
+  json(value: unknown, status?: number): Response;
+};
+
+type CreateTodoBody = { title: string };
+
+export async function createTodo(c: HonoContext<CreateTodoBody>) {
+  await ensureDb();
+  const body = await c.req.json();
+
+  const todo = await Todo.createOne({
+    title: body.title,
+  });
+
+  return c.json(todo, 201);
+}
+```
+
+Put `ensureDb()` in middleware or a shared server module, then call your models from Hono route handlers. That keeps request-time work focused on validation and queries rather than on reconnecting.

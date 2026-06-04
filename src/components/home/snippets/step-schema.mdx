@@ -1,0 +1,11 @@
+```ts
+import { M, model } from "mongster";
+
+const todoSchema = M.schema({
+  title: M.string().min(1).max(200), // [!code highlight]
+  completed: M.boolean().default(false), // [!code highlight]
+  slug: M.string().uniqueIndex(), // [!code highlight]
+}).withTimestamps(); // [!code highlight]
+
+export const TodoModel = model("todos", todoSchema);
+```

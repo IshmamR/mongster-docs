@@ -1,0 +1,9 @@
+{
+  "pages": [
+    "getting-started",
+    "guides",
+    "api",
+    "migrations",
+    "recipes"
+  ]
+}

@@ -1,0 +1,18 @@
+```ts
+import { M, model } from "mongster";
+
+const userSchema = M.schema({
+  name: M.string().min(1),
+});
+const UserModel = model("users", userSchema);
+
+const todoSchema = M.schema({
+  title: M.string().min(1).max(200),
+  completed: M.boolean().default(false), // [!code highlight]
+  ownerId: M.objectId().ref(() => UserModel), // [!code highlight]
+  slug: M.string().uniqueIndex(),
+}).withTimestamps(); // [!code highlight]
+
+type Todo = M.infer<typeof todoSchema>; // [!code highlight]
+const TodoModel = model("todos", todoSchema);
+```

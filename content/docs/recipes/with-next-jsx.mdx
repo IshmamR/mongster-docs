@@ -1,0 +1,51 @@
+---
+title: With Next.jsx
+description: Use Mongster in route handlers or server actions without adding a second data layer
+---
+
+In a Next.js app, the cleanest pattern is to keep the connection and model definitions in a server-only module, then call them from route handlers or server actions.
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: db.ts
+import { M, model, mongster } from "mongster";
+
+const todoSchema = M.schema({
+  title: M.string(),
+  completed: M.boolean().default(false),
+});
+
+export const Todo = model("todos", todoSchema);
+
+let connected = false;
+
+export async function ensureDb() {
+  if (connected) return;
+  await mongster.connect("mongodb://127.0.0.1:27017/next-app");
+  connected = true;
+}
+
+// @filename: route.ts
+// ---cut-before---
+import { Todo, ensureDb } from "./db";
+
+type CreateTodoBody = { title: string };
+
+export async function POST(request: Request) {
+  await ensureDb();
+  const body = (await request.json()) as CreateTodoBody;
+
+  const todo = await Todo.createOne({
+    title: body.title,
+  });
+
+  return new Response(JSON.stringify(todo), {
+    status: 201,
+    headers: { "content-type": "application/json" },
+  });
+}
+```
+
+The same shared module also works for server actions. The important part is that connection setup stays on the server and does not leak into client components.

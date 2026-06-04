@@ -7,22 +7,27 @@ import { nitro } from "nitro/vite";
 
 export default defineConfig({
   server: {
-    port: 3000,
+    port: 5000,
   },
   plugins: [
     mdx(),
     tailwindcss(),
     tanstackStart({
-      prerender: { enabled: true, concurrency: 4 },
+      prerender: {
+        enabled: true,
+        concurrency: 4,
+        crawlLinks: true,
+        autoSubfolderIndex: true,
+        autoStaticPathsDiscovery: true,
+        failOnError: true,
+      },
       sitemap: { host: "https://mongster.promethewz.org", enabled: true },
     }),
     react(),
     // please see https://tanstack.com/start/latest/docs/framework/react/guide/hosting#nitro for guides on hosting
     nitro({
       preset: "node-server",
-      node: true,
-      static: true,
-      prerender: { autoSubfolderIndex: true, concurrency: 4 },
+      serveStatic: true,
       traceDeps: ["tslib*"],
     }),
   ],

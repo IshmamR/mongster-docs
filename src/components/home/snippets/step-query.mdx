@@ -1,0 +1,38 @@
+```ts twoslash
+// @strict: true
+// @types: node
+// @filename: models.ts
+import { M, model } from "mongster";
+
+const userSchema = M.schema({
+  name: M.string().min(1),
+  email: M.string().uniqueIndex(),
+});
+export const UserModel = model("users", userSchema);
+
+const todoSchema = M.schema({
+  title: M.string().min(1).max(200),
+  completed: M.boolean().default(false),
+  ownerId: M.objectId().ref(() => UserModel),
+}).withTimestamps();
+
+export const TodoModel = model("todos", todoSchema);
+
+// @filename: queries.ts
+// ---cut-before---
+import { TodoModel } from "./models";
+
+const todos = await TodoModel.find({ completed: false })
+  .include(["title", "createdAt"]) // [!code highlight]
+  .sort({ createdAt: -1 })
+  .limit(10);
+
+// prettier-ignore
+const todosWithUsers = await TodoModel.find({ completed: true })
+  .populate("ownerId", { // [!code highlight]
+    select: ["name", "email"], // [!code highlight]
+  });
+
+const firstOwner = todosWithUsers[0].ownerId;
+//      ^?
+```

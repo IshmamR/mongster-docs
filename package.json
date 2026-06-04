@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
-    "start": "vite preview",
+    "start": "node .output/server/index.mjs",
     "preview": "vite preview",
     "types:check": "fumadocs-mdx && tsc --noEmit",
     "postinstall": "fumadocs-mdx",
@@ -18,11 +18,13 @@
     "@tanstack/react-start": "1.167.65",
     "fumadocs-core": "16.8.11",
     "fumadocs-mdx": "15.0.5",
+    "fumadocs-twoslash": "^3.2.0",
     "fumadocs-ui": "16.8.11",
     "lucide-react": "^1.14.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "tailwind-merge": "^3.6.0",
+    "twoslash": "^0.3.8",
     "vite": "^8.0.12"
   },
   "devDependencies": {
@@ -32,6 +34,8 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
+    "mongodb": "^7.2.0",
+    "mongster": "^0.3.0",
     "nitro": "3.0.260429-beta",
     "oxfmt": "^0.50.0",
     "oxlint": "^1.63.0",

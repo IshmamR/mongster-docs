@@ -1,0 +1,86 @@
+---
+title: Aggregation
+description: Type-safe aggregation is not a myth anymore
+---
+
+Aggregation is where Mongster tries to give you useful type help without hiding the pipeline model that MongoDB already has.
+
+## Group and summarize
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+const saleSchema = M.schema({
+  region: M.string(),
+  total: M.number(),
+  paid: M.boolean(),
+});
+export const Sale = model("sales", saleSchema);
+
+// @filename: report.ts
+// ---cut-before---
+import { Sale } from "./models";
+
+const report = await Sale.aggregate()
+  .match({ paid: true })
+  .group("$region", {
+    orders: { $sum: 1 },
+    revenue: { $sum: "$total" },
+  })
+  .sort({ revenue: -1 })
+  .exec();
+```
+
+## Join another collection
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+const userSchema = M.schema({ name: M.string() });
+export const User = model("users", userSchema);
+const postSchema = M.schema({
+  title: M.string(),
+  authorId: M.objectId(),
+});
+export const Post = model("posts", postSchema);
+
+// @filename: lookup.ts
+// ---cut-before---
+import { Post, User } from "./models";
+
+const joined = await Post.aggregate()
+  .lookup({
+    from: User,
+    localField: "authorId",
+    foreignField: "_id",
+    as: "authors",
+  })
+  .unwind("$authors")
+  .project({
+    _id: 0,
+    title: 1,
+    authorName: "$authors.name",
+  })
+  .exec();
+```
+
+## What is typed well today
+
+- `match`, `group`, `sort`, `limit`, `skip`, `count`
+- straightforward `project` and `addFields` shapes
+- `lookup` when the `from` side is another Mongster model
+- field-path based workflows where MongoDB stages still map cleanly to known shapes
+
+## Where to use an escape hatch
+
+Use `raw<YourType>()` on `AggregateQuery`, or `aggregateRaw<YourType>()` on the model, when you need complex operators that the current inference does not model well yet.
+
+## Important limitation
+
+`lookup()` accepts Mongster model instances only, not raw collection name strings. It also returns arrays, so use `unwind()` when you want a single joined document shape.

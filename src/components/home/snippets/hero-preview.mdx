@@ -1,0 +1,111 @@
+<CodeBlockTabs defaultValue="Schema">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="Schema">
+      Schema
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="Query">
+      Query
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="Types">
+      Types
+    </CodeBlockTabsTrigger>
+
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="Schema">
+     ```ts twoslash lineNumbers title="models.ts"
+    // @strict: true
+    // @types: node
+    import { M, model } from "mongster";
+
+    const userSchema = M.schema({
+       name: M.string().min(1).max(100),
+       email: M.string().uniqueIndex(),
+    }).withTimestamps();
+
+    export const UserModel = model("users", userSchema);
+
+    const todoSchema = M.schema({
+       title: M.string().min(1).max(200),
+       completed: M.boolean().default(false),
+       ownerId: M.objectId().ref(() => UserModel),
+    }).withTimestamps();
+
+    export const TodoModel = model("todos", todoSchema);
+
+    ```
+
+  </CodeBlockTab>
+
+  <CodeBlockTab value="Query">
+    ```ts twoslash lineNumbers title="controller.ts"
+    // @strict: true
+    // @types: node
+    // @filename: models.ts
+    import { M, model } from "mongster";
+    const userSchema = M.schema({
+      name: M.string().min(1).max(100),
+      email: M.string().uniqueIndex(), // [!code highlight]
+    }).withTimestamps();
+    export const UserModel = model("users", userSchema);
+    const todoSchema = M.schema({
+      title: M.string().min(1).max(200), // [!code highlight]
+      completed: M.boolean().default(false),
+      ownerId: M.objectId().ref(() => UserModel), // [!code highlight]
+    }).withTimestamps();
+    export const TodoModel = model("todos", todoSchema);
+
+    // @filename: report.ts
+    // ---cut-before---
+    import { TodoModel } from "./models";
+
+    const pending = await TodoModel.find({ completed: false })
+      .populate("ownerId", { // [!code highlight]
+        select: ["name", "email"], // [!code highlight]
+      }); // [!code highlight]
+
+    const firstOwner = pending[0].ownerId;
+    //     ^?
+
+    ```
+
+  </CodeBlockTab>
+
+  <CodeBlockTab value="Types">
+     ```ts twoslash lineNumbers title="type-example.ts"
+    // @strict: true
+    // @types: node
+
+    // @filename: product.model.ts
+    import { M, model } from "mongster";
+    export const ProductModel = model("products", M.schema({
+      name: M.string(),
+      unitPrice: M.number()
+    }));
+
+    // @filename: types.ts
+    import { M } from "mongster";
+    // ---cut-before---
+    import { ProductModel } from "./product.model";
+
+    const orderItemSchema = M.object({
+       productId: M.objectId().ref(() => ProductModel),
+       quantity: M.number().min(1),
+    });
+    const orderSchema = M.schema({
+       orderNumber: M.string().uniqueIndex(),
+       customerEmail: M.string(),
+       items: M.array(orderItemSchema),
+       totalAmount: M.number().min(0),
+       status: M.string().enum(["pending", "processing", "shipped", "delivered", "cancelled"]).default("pending"),
+    }).withTimestamps();
+
+    type Order = M.infer<typeof orderSchema>;
+    type CreateOrder = M.inferInput<typeof orderSchema>;
+
+    ```
+
+  </CodeBlockTab>
+</CodeBlockTabs>

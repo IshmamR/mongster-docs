@@ -1,0 +1,59 @@
+---
+title: Connection
+description: Connect to your database(s)
+---
+
+Use the exported `mongster` singleton when your app talks to one database. Reach for `MongsterClient` when you need multiple client instances or separate connection lifecycles.
+
+## Single database applications
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { mongster } from "mongster";
+
+await mongster.connect("mongodb://127.0.0.1:27017/app", {
+  retryConnection: 3,
+  retryDelayMs: 500,
+  autoIndex: { syncOnConnect: true },
+});
+
+const isAlive = await mongster.ping();
+
+await mongster.disconnect();
+```
+
+## Multiple databases or isolated clients
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M, MongsterClient } from "mongster";
+
+const reporting = new MongsterClient();
+
+const eventSchema = M.schema({
+  kind: M.string(),
+  createdAt: M.date().defaultFn(() => new Date()),
+});
+
+const Event = reporting.model("events", eventSchema);
+
+await reporting.connect("mongodb://127.0.0.1:27017/reporting", {
+  autoIndex: { syncOnConnect: true },
+});
+
+await Event.syncIndexes({ force: true, autoDrop: false });
+```
+
+## Connection options that matter most
+
+- `retryConnection`: retry connection attempts before failing.
+- `retryDelayMs`: base delay between retries.
+- `autoIndex`: enable or disable index syncing behavior. Use `{ syncOnConnect: true }` when you want schemas to sync indexes at startup.
+
+## Practical guidance
+
+- Connect once during app startup, not on every request.
+- Use `getDb()` or `getClient()` when you need direct driver access.
+- Use dedicated clients in tests to keep fixtures and databases isolated.

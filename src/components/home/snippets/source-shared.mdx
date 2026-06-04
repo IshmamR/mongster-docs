@@ -1,0 +1,30 @@
+```ts twoslash lineNumbers
+// @strict: true
+// @types: node
+import { ObjectId } from "mongodb";
+import { M, model } from "mongster";
+
+const userSchema = M.schema({
+  name: M.string().min(1),
+});
+const UserModel = model("users", userSchema);
+
+const todoSchema = M.schema({
+  title: M.string().min(1).max(200),
+  completed: M.boolean().default(false),
+  ownerId: M.objectId().ref(() => UserModel),
+  slug: M.string().uniqueIndex(),
+}).withTimestamps();
+
+type Todo = M.infer<typeof todoSchema>;
+type CreateTodo = M.inferInput<typeof todoSchema>;
+const TodoModel = model("todos", todoSchema);
+
+const draft: CreateTodo = {
+  title: "Ship docs",
+  slug: "ship-docs",
+  ownerId: new ObjectId("64f8e6a25e6f0a1c2d3b4e5f"),
+};
+
+await TodoModel.syncIndexes();
+```

@@ -1,0 +1,10 @@
+{
+  "title": "Getting Started",
+  "description": "Start with Mongster and learn the ideas behind it.",
+  "pages": [
+    "quick-start",
+    "why-mongster",
+    "comparisons",
+    "benchmarks"
+  ]
+}
