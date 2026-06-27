@@ -4,7 +4,10 @@
   "pages": [
     "client",
     "schema-builder",
+    "schema",
     "model",
+    "queries",
+    "aggregate",
     "errors"
   ]
 }

@@ -1,0 +1,146 @@
+---
+title: Schema Reference
+description: Runtime methods exposed by MongsterSchema and ObjectSchema
+---
+
+This page documents the methods exposed by collection schemas (`MongsterSchema`) and embedded document schemas (`ObjectSchema`). Use it as a reference once you already know what you want to do; the [Schema guide](/docs/guides/schema) is the better starting point.
+
+For the field-level chainers (`min`, `max`, `enum`, `optional`, `validate`, etc.), see the [Schema Builder API](/docs/api/schema-builder).
+
+## On this page
+
+- [`MongsterSchema` (collection schemas)](#mongsterschema-collection-schemas)
+  - [getShape](#getshape), [addIndex](#addindexkeys-options), [withTimestamps](#withtimestampsconfig), [pre / post](#preop-fn-and-postop-fn), [getHooks](#gethooks), [clone](#clone), [collectIndexes](#collectindexes), [parse / parseForUpdate](#parsevalue-and-parseforupdatevalue-isupsert)
+- [`ObjectSchema` (embedded documents)](#objectschema-embedded-documents)
+  - [getShape / getChecks](#getshape-and-getchecks), [addIndex / withTimestamps / default / defaultFn](#addindexkeys-options-withtimestampsconfig-defaulto-defaultfnfn), [getRootIndexes](#getrootindexespath)
+
+## `MongsterSchema` (collection schemas)
+
+Returned by `M.schema(shape)`.
+
+### `getShape()`
+
+Returns the raw shape you passed to `M.schema(...)`. Useful when you need to introspect a schema (for example in tooling or custom helpers).
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M } from "mongster";
+const todoSchema = M.schema({
+  title: M.string(),
+  done: M.boolean().default(false),
+});
+// ---cut-before---
+const shape = todoSchema.getShape();
+// shape: { title: StringSchema, done: BooleanSchema }
+```
+
+### `addIndex(keys, options?)`
+
+Declares a compound index. Chainable; returns a cloned schema.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M } from "mongster";
+// ---cut-before---
+const orderSchema = M.schema({
+  customerId: M.objectId(),
+  placedAt: M.date(),
+}).addIndex({ customerId: 1, placedAt: -1 }, { unique: true });
+```
+
+See [Indexes](/docs/guides/indexes) for the full list of options.
+
+### `withTimestamps(config?)`
+
+Adds `createdAt` and `updatedAt` to the inferred document type and writes them on insert. Updates automatically append `$currentDate` for `updatedAt`, and upserts add `createdAt`.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M } from "mongster";
+// ---cut-before---
+const schema = M.schema({ name: M.string() }).withTimestamps({
+  createdAt: "madeAt",
+  updatedAt: false,
+});
+```
+
+`config` accepts:
+
+- `createdAt?: boolean | string`
+- `updatedAt?: boolean | string`
+
+Use a string to rename the field. Use `false` to drop the field from the inferred shape.
+
+### `pre(op, fn)` and `post(op, fn)`
+
+Attach schema-level hooks. See [Hooks](/docs/guides/hooks) for context shapes and the group aliases (`save`, `modify`, `remove`).
+
+### `getHooks()`
+
+Returns the schema's internal `HookRegistry`. Useful when writing helpers that need to compose hooks across schemas.
+
+### `clone()`
+
+Returns a new schema instance with the same shape, indexes, options, and hooks. Mongster calls this internally on every chain operation — `withTimestamps`, `addIndex`, and the field-level index helpers (`uniqueIndex`, `sparseIndex`, `ttl`, ...) all return a clone. You typically do not need to call it directly.
+
+### `collectIndexes()`
+
+Recursively walks the schema (including nested `M.object`, `M.array`, `M.union`, and `M.tuple`) and returns every declared index, with nested paths rewritten to MongoDB dot notation.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M } from "mongster";
+const userSchema = M.schema({
+  email: M.string().uniqueIndex(),
+  profile: M.object({
+    handle: M.string().uniqueIndex(),
+  }),
+});
+// ---cut-before---
+const indexes = userSchema.collectIndexes();
+// [
+//   { key: { email: 1 }, unique: true },
+//   { key: { "profile.handle": 1 }, unique: true },
+// ]
+```
+
+This is the same data `MongsterModel.syncIndexes()` and `MongsterClient.syncIndexes()` use.
+
+### `parse(value)` and `parseForUpdate(value, isUpsert?)`
+
+`parse(value)` runs full schema validation and is what `createOne`, `insertOne`, `replaceOne`, and similar write paths call internally. `parseForUpdate(value, isUpsert?)` is the looser variant used for `updateOne` / `findOneAndUpdate`; it allows partial input and validates update-operator objects.
+
+You usually do not call these directly. They are documented here because they are part of the public type surface exported from `mongster`.
+
+## `ObjectSchema` (embedded documents)
+
+Returned by `M.object(shape)`. Has the same runtime methods as `MongsterSchema`, scoped to the embedded shape.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M } from "mongster";
+// ---cut-before---
+const addressSchema = M.object({
+  street: M.string(),
+  city: M.string(),
+})
+  .addIndex({ city: 1, street: 1 })
+  .withTimestamps({ createdAt: false, updatedAt: false });
+```
+
+### `getShape()` and `getChecks()`
+
+`getShape()` returns the inner shape record. `getChecks()` returns the object's default-related checks (set by `.default(...)` or `.defaultFn(...)`).
+
+### `addIndex(keys, options?)`, `withTimestamps(config?)`, `default(o)`, `defaultFn(fn)`
+
+Mirrors the root schema versions. The resulting fields are added to the embedded document instead of the top-level collection.
+
+### `getRootIndexes(path)`
+
+Internal helper used by `collectIndexes` on the parent schema. Re-keys the embedded schema's `addIndex` declarations so the keys are relative to the embedded path. You typically do not need to call this directly.

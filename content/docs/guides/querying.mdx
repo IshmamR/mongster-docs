@@ -74,5 +74,11 @@ const owners = await Todo.distinct("ownerId", { completed: true });
 - `project()` when you want to pass a projection record yourself.
 - `sort()`, `skip()`, and `limit()` for cursor shaping.
 - `count()`, `estimatedCount()`, and `distinct()` for collection summaries.
+- `explain()` returns MongoDB's query plan for the same filter and options.
+- `getCursor()` hands you the raw `FindCursor` for streaming or advanced workflows.
+
+## Updates, counts, and operators
+
+For the rules Mongster applies to update operators (`$set`, `$inc`, `$push`, `$addToSet`, `$rename`, ...), see the [Updates guide](/docs/guides/updates). That page lists every supported operator with an example and the validation it triggers.
 
 Populate has its own guide because refs come with a few important limitations.

@@ -27,6 +27,29 @@ type Todo = M.infer<typeof todoSchema>;
 type CreateTodo = M.inferInput<typeof todoSchema>;
 ```
 
+## `withTimestamps` configuration
+
+`withTimestamps()` accepts an object that lets you rename or disable the managed fields.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M } from "mongster";
+// ---cut-before---
+const schema = M.schema({ name: M.string() }).withTimestamps({
+  createdAt: "madeAt",
+  updatedAt: false,
+});
+```
+
+`config.createdAt` and `config.updatedAt` accept:
+
+- `true` (the default) — keep the field with the name `createdAt` / `updatedAt`.
+- `false` — drop the field from the inferred type and skip writing it.
+- `"customName"` — rename the field.
+
+When timestamps are enabled, Mongster automatically appends `$currentDate: { updatedAt: true }` to every update operation, and adds `$currentDate: { createdAt: true }` on upserts that actually insert a new document. See [Updates](/docs/guides/updates) for the operator details.
+
 ## What the schema gives you
 
 - runtime validation for creates and updates,
@@ -59,6 +82,6 @@ const userSchema = M.schema({
 ## Practical advice
 
 - Use `M.object()` for embedded documents instead of ad-hoc nested values.
-- Put compound indexes on the schema with `addIndex()`.
+- Put compound indexes on the schema with `addIndex()`. See [Indexes](/docs/guides/indexes) for the full helper set.
 - Use `withTimestamps()` for collections that naturally track lifecycle dates.
 - Declare refs directly in the schema with `M.objectId().ref(() => Model)` when another collection is involved.

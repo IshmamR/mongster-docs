@@ -10,3 +10,12 @@ Mongster does not need a special framework adapter. The pattern is usually the s
 3. reuse the model from route handlers, server functions, or actions.
 
 The recipes in this section show that pattern in a few common stacks.
+
+## Available recipes
+
+- [With Hono](/docs/recipes/with-hono) — wire models into Hono route handlers and middleware.
+- [With TanStack Start](/docs/recipes/with-tanstack-start) — load schemas and call models from `createServerFn` functions.
+- [With Next.js](/docs/recipes/with-next-jsx) — server components, route handlers, and server actions against a shared model module.
+- [With Fresh (Deno)](/docs/recipes/with-fresh-deno) — Deno-native usage inside Fresh routes and islands.
+
+If your framework is not listed, follow the three-step pattern above. Mongster is just a typed wrapper over the official MongoDB driver, so any Node-, Bun-, or Deno-compatible runtime works the same way.

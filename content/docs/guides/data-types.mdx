@@ -46,12 +46,26 @@ const emptyPayload = new Binary(Buffer.from("1234567890abcdef"));
 | `M.decimal()`  | `Decimal128` values    | `default`, `defaultFn`                                 |
 | `M.binary()`   | `Binary` / buffer data | `min`, `max`, `bsonSubType`, `default`, `defaultFn`    |
 
+For the full list of accepted `bsonSubType` values, see the [Schema Builder API](/docs/api/schema-builder#bsonsubtypevalue-binary).
+
 ## Composite builders
 
 - `M.object(shape)` for embedded documents.
 - `M.array(schema)` for lists.
 - `M.tuple([...])` or `M.fixedArrayOf(...)` for fixed-position arrays.
 - `M.union(...)` or `M.oneOf([...])` when a field can take multiple shapes.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M } from "mongster";
+// ---cut-before---
+const coordinates = M.tuple([M.number(), M.number()]);
+const entry = M.fixedArrayOf(M.string(), M.number());
+
+const id = M.union(M.string(), M.objectId());
+const value = M.oneOf([M.string(), M.number(), M.boolean()]);
+```
 
 ## Modifiers and validation
 

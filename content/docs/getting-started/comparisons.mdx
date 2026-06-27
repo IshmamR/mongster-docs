@@ -30,23 +30,29 @@ Mongster is not trying to replace every MongoDB library. It tries to keep the us
 
 ## Feature parity
 
-| Feature                     |  Mongster  |    Mongoose     |    Typegoose    |   Prisma   |  Papr  |
-| --------------------------- | :--------: | :-------------: | :-------------: | :--------: | :----: |
-| Schema Builder              |   ✅ Yes   |     ✅ Yes      |     ✅ Yes      |   ✅ Yes   | ✅ Yes |
-| Typed query builder         |   ✅ Yes   |   ⚠️ Partial    |     ✅ Yes      |   ✅ Yes   | ✅ Yes |
-| **Typed populate**          |   ✅ Yes   |      ❌ No      |     ✅ Yes      |   ✅ Yes   | ❌ No  |
-| **Typed aggregation**       | ⚠️ Partial |      ❌ No      |      ❌ No      |   ✅ Yes   | ❌ No  |
-| **Hooks**                   |   ✅ Yes   |     ✅ Yes      |     ✅ Yes      | ⚠️ Partial | ✅ Yes |
-| **Indexing**                |   ✅ Yes   |     ✅ Yes      |     ✅ Yes      |   ✅ Yes   | ✅ Yes |
-| **Multiple DB connections** |   ✅ Yes   |     ✅ Yes      |     ✅ Yes      |   ✅ Yes   | ✅ Yes |
-| **Transactions**            |   ✅ Yes   |     ✅ Yes      |     ✅ Yes      |   ✅ Yes   | ✅ Yes |
-| Runtime validation          |   ✅ Yes   |     ✅ Yes      |     ✅ Yes      |   ✅ Yes   | ✅ Yes |
-| Type inference from schema  |   ✅ Yes   |      ❌ No      |     ✅ Yes      |   ✅ Yes   | ✅ Yes |
-| Embedded / sub-documents    |   ✅ Yes   |     ✅ Yes      |     ✅ Yes      |   ✅ Yes   | ✅ Yes |
-| Virtuals                    |   ❌ No    |     ✅ Yes      |     ✅ Yes      |   ❌ No    | ❌ No  |
-| Plugin system               |   ❌ No    |     ✅ Yes      |     ✅ Yes      |   ❌ No    | ❌ No  |
-| Lean queries                |   ✅ Yes   | ✅ Yes (opt-in) | ✅ Yes (opt-in) | ⚠️ Partial | ❌ No  |
-| Change streams              | ⚠️ Partial |     ✅ Yes      |     ✅ Yes      |   ❌ No    | ✅ Yes |
+<Callout type="info">
+  Icons in the table below use the convention `✓` for full support, `△` for partial support, and `✗` for no support.
+</Callout>
+
+| Feature                     | Mongster |  Mongoose  |  Typegoose  |  Prisma  |  Papr  |
+| --------------------------- | :------: | :--------: | :---------: | :------: | :----: |
+| Schema Builder              |    ✓     |     ✓      |      ✓      |    ✓     |   ✓    |
+| Typed query builder         |    ✓     |     △      |      ✓      |    ✓     |   ✓    |
+| **Typed populate**          |    ✓     |     ✗      |      ✓      |    ✓     |   ✗    |
+| **Typed aggregation**       |    △     |     ✗      |      ✗      |    ✓     |   ✗    |
+| **Hooks**                   |    ✓     |     ✓      |      ✓      |    △     |   ✓    |
+| **Indexing**                |    ✓     |     ✓      |      ✓      |    ✓     |   ✓    |
+| **Multiple DB connections** |    ✓     |     ✓      |      ✓      |    ✓     |   ✓    |
+| **Transactions**            |    ✓     |     ✓      |      ✓      |    ✓     |   ✓    |
+| Runtime validation          |    ✓     |     ✓      |      ✓      |    ✓     |   ✓    |
+| Type inference from schema  |    ✓     |     ✗      |      ✓      |    ✓     |   ✓    |
+| Embedded / sub-documents    |    ✓     |     ✓      |      ✓      |    ✓     |   ✓    |
+| Virtuals                    |    ✗     |     ✓      |      ✓      |    ✗     |   ✗    |
+| Plugin system               |    ✗     |     ✓      |      ✓      |    ✗     |   ✗    |
+| Lean queries                |    ✓     | ✓ (opt-in) | ✓ (opt-in)  |    △     |   ✗    |
+| Change streams              |    ✗     |     ✓      |      ✓      |    ✗     |   ✓    |
+
+Mongster does not wrap change streams today. Drop to the raw driver through `client.getClient().db(...)` when you need them — Mongster never hides the underlying `MongoClient`.
 
 ### A good fit
 

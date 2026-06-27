@@ -27,32 +27,113 @@ const stats = await Task.aggregate().match({ completed: true }).count("done").ex
 
 ## Read surface
 
-- `find`
-- `findOne`
-- `findById`
-- `count`
-- `estimatedCount`
-- `distinct`
+| Method                              | Returns                  | Notes                                                  |
+| ----------------------------------- | ------------------------ | ------------------------------------------------------ |
+| `find(filter?, options?)`           | `FindQuery`              | Thenable builder. See [Queries](/docs/api/queries).    |
+| `findOne(filter, options?)`         | `FindOneQuery`           | Thenable builder. See [Queries](/docs/api/queries).    |
+| `findById(_id, options?)`           | `FindOneQuery`           | Shortcut for `{ _id }` filter.                         |
+| `count(filter?, options?)`          | `Promise<number>`        | Uses `countDocuments`.                                 |
+| `estimatedCount(options?)`          | `Promise<number>`        | Uses MongoDB's metadata-based estimate.                |
+| `distinct(key, filter?, options?)`  | `Promise<Flatten<...>[]>`| Distinct values for a key.                              |
 
 ## Write surface
 
-- `insertOne`, `insertMany`
-- `createOne`, `createMany`
-- `updateOne`, `updateMany`, `findOneAndUpdate`
-- `replaceOne`, `findOneAndReplace`, `upsertOne`
-- `deleteOne`, `deleteMany`, `findOneAndDelete`
-- `bulkWrite`
+| Method                                                            | Returns                          |
+| ----------------------------------------------------------------- | -------------------------------- |
+| `insertOne(doc, options?)`                                        | `InsertOneResult`                |
+| `insertMany(docs, options?)`                                      | `InsertManyResult`               |
+| `createOne(doc, options?)`                                        | `Doc \| null`                    |
+| `createMany(docs, options?)`                                      | `Doc[]`                          |
+| `updateOne(filter, update, options?)`                             | `UpdateResult`                   |
+| `updateMany(filter, update, options?)`                            | `UpdateResult`                   |
+| `findOneAndUpdate(filter, update, options?)`                      | `Doc \| null`                    |
+| `replaceOne(filter, replacement, options?)`                       | `UpdateResult`                   |
+| `findOneAndReplace(filter, replacement, options?)`                | `Doc \| null`                    |
+| `upsertOne(filter, doc, options?)`                                | `UpdateResult`                   |
+| `deleteOne(filter, options?)`                                     | `DeleteResult`                   |
+| `deleteMany(filter, options?)`                                    | `DeleteResult`                   |
+| `findOneAndDelete(filter, options?)`                              | `Doc \| null`                    |
+| `bulkWrite(operations, options?)`                                 | `BulkWriteResult`                |
+
+Cross-cutting notes:
+
+- `insertOne`, `insertMany`, `createOne`, `createMany`, `replaceOne`, `findOneAndReplace`, `upsertOne` validate through `schema.parse`. Throws `QueryError` on non-array / empty-array input where applicable.
+- `findOneAndUpdate`, `findOneAndReplace`, `findOneAndDelete` require `includeResultMetadata: true` in `options` for the typed return shape — see the [Model guide](/docs/guides/model).
+- For the rules Mongster applies to update operators (`$set`, `$inc`, `$push`, ...), see the [Updates guide](/docs/guides/updates).
+- `bulkWrite` triggers `syncIndexes()` if not yet synced and fires the `bulkWrite` hook with the operations array.
+
+### `upsertOne` in detail
+
+`upsertOne(filter, doc)` is sugar for `updateOne(filter, parsedDoc, { upsert: true })`. Mongster parses the document with the schema, removes `_id` from the body, and emits:
+
+- `$set` for the body fields,
+- `$setOnInsert: { _id }` when `_id` is present.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M, model } from "mongster";
+const userSchema = M.schema({
+  email: M.string().uniqueIndex(),
+  name: M.string(),
+});
+const User = model("users", userSchema);
+// ---cut-before---
+await User.upsertOne(
+  { email: "alice@example.com" },
+  { email: "alice@example.com", name: "Alice" },
+);
+```
+
+## Aggregation
+
+| Method                                                | Returns                | Notes                                            |
+| ----------------------------------------------------- | ---------------------- | ------------------------------------------------ |
+| `aggregate(options?)`                                 | `AggregateQuery`       | Typed builder. See [Aggregate](/docs/api/aggregate). |
+| `aggregateRaw<ReturnType>(pipeline?, options?)`       | `Promise<ReturnType>`  | Escape hatch for raw pipelines.                  |
 
 ## Extra helpers
 
-- `populate`
-- `aggregate`
-- `aggregateRaw`
-- `syncIndexes`
-- `getCollection`
-- `getCollectionName`
-- `pre` and `post`
+| Method                                                | Returns                  | Notes                                                                                          |
+| ----------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------- |
+| `pre(op, fn)` / `post(op, fn)`                        | `this`                   | Model-level hooks. See [Hooks](/docs/guides/hooks).                                           |
+| `syncIndexes(props?)`                                 | `{ created, dropped, unchanged }` | Push schema indexes to MongoDB. `{ force: true }` resets state, `{ autoDrop: false }` keeps unknown DB indexes. |
+| `getCollection()`                                     | `Collection<Doc>`        | Raw MongoDB collection handle.                                                                 |
+| `getCollectionName()`                                 | `string`                 | Collection name passed to `model(...)`.                                                       |
 
 ## Transaction models
 
-`ctx.use(Model)` returns a transaction model with the same CRUD and query helpers. The difference is that the session is already wired into every operation.
+Inside `mongster.transaction(async (ctx) => ...)`, `ctx.use(Model)` returns a transaction model with the same CRUD and query helpers. The difference is that every operation already passes `{ session }`.
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+const accountSchema = M.schema({
+  email: M.string().uniqueIndex(),
+  balance: M.number().default(0),
+});
+export const Account = model("accounts", accountSchema);
+
+// @filename: transfer.ts
+import { mongster } from "mongster";
+// ---cut-before---
+import { Account } from "./models";
+
+await mongster.transaction(async (ctx) => {
+  const TxAccount = ctx.use(Account);
+  await TxAccount.updateOne(
+    { email: "alice@example.com" },
+    { $inc: { balance: -50 } },
+  );
+});
+```
+
+## Related references
+
+- [Queries](/docs/api/queries) — `FindQuery` and `FindOneQuery`.
+- [Aggregate](/docs/api/aggregate) — `AggregateQuery`.
+- [Schema Reference](/docs/api/schema) — schema-level hooks (`pre` / `post` on a schema).
+- [Errors](/docs/api/errors) — `QueryError`, `ValidationError`, `IndexSyncError`.

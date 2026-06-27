@@ -2,8 +2,13 @@ import {
   rehypeCodeDefaultOptions,
   remarkSteps,
 } from "fumadocs-core/mdx-plugins";
-import { defineConfig, defineDocs } from "fumadocs-mdx/config";
+import {
+  defineConfig,
+  defineCollections,
+  defineDocs,
+} from "fumadocs-mdx/config";
 import { transformerTwoslash } from "fumadocs-twoslash";
+import { z } from "zod";
 
 export const docs = defineDocs({
   dir: "content/docs",
@@ -11,6 +16,23 @@ export const docs = defineDocs({
     postprocess: {
       includeProcessedMarkdown: true,
     },
+  },
+});
+
+export const blog = defineCollections({
+  dir: "content/blog",
+  type: "doc",
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    date: z
+      .union([z.string(), z.date()])
+      .transform((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v)),
+    author: z.string().optional(),
+    tags: z.array(z.string()).optional(),
+  }),
+  postprocess: {
+    includeProcessedMarkdown: true,
   },
 });
 
@@ -26,11 +48,7 @@ function getPackageManagers() {
         case "bun":
           return `${manager} add ${packages}`;
         case "deno":
-          return `# deno <2.8 \n${manager} add ${packages
-            .split(" ")
-            .map((pkg) => `npm:${pkg}`)
-            .join(" ")} \n# deno >=2.8 \n${manager} add ${packages}
-          `.trim();
+          return "deno add jsr:@mongster/mongster";
 
         default:
           return cmd;

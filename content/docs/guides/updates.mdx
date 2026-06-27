@@ -1,0 +1,268 @@
+---
+title: Updates
+description: The MongoDB update operators Mongster validates
+---
+
+Mongster validates every update operator it accepts against your schema. Each call to `updateOne`, `updateMany`, `findOneAndUpdate`, `replaceOne`, `findOneAndReplace`, or `upsertOne` runs the operator through the rules listed on this page before the document reaches the driver.
+
+Mongster treats `$set` strictly — every key in the operator must exist on the schema, every value is type-checked, and `null` is rejected unless the field was declared with `.nullable()`. The sections below apply the same shape of validation to each operator, listing the rule that triggers a `ValidationError`.
+
+Field paths use MongoDB dot notation. Nested arrays can be addressed with numeric indices (for example `"tags.0"`).
+
+> [!NOTE]
+> With `withTimestamps()` enabled, Mongster automatically appends `$currentDate: { updatedAt: true }` to your update, and `$currentDate: { createdAt: true }` on upserts. You do not need to include them yourself.
+
+## `$set`
+
+Sets the value of one or more fields.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { ObjectId } from "mongodb";
+import { M, model } from "mongster";
+const todoSchema = M.schema({
+  title: M.string(),
+  completed: M.boolean().default(false),
+}).withTimestamps();
+const TodoModel = model("todos", todoSchema);
+const todoId = new ObjectId();
+// ---cut-before---
+await TodoModel.updateOne(
+  { _id: todoId },
+  { $set: { title: "Rewrite the docs", completed: true } },
+);
+```
+
+Rules:
+
+- The path must exist in the schema.
+- The value is type-checked against the schema field, with the field made optional for partial updates.
+- `null` is rejected unless the field was declared with `.nullable()`.
+
+## `$setOnInsert`
+
+Sets the value only when an upsert actually inserts a new document. Same path and value rules as `$set`, with one extra rule on `_id`.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { ObjectId } from "mongodb";
+import { M, model } from "mongster";
+const accountSchema = M.schema({
+  email: M.string().uniqueIndex(),
+  balance: M.number().default(0),
+}).withTimestamps();
+const Account = model("accounts", accountSchema);
+const id = new ObjectId();
+// ---cut-before---
+await Account.updateOne(
+  { _id: id },
+  { $setOnInsert: { _id: id, email: "new@example.com", balance: 0 } },
+  { upsert: true },
+);
+```
+
+Rules:
+
+- The path must exist in the schema.
+- The value is type-checked against the schema field.
+- `null` is rejected unless the field was declared with `.nullable()`.
+- `_id` is allowed here and must be an `ObjectId`.
+
+## `$unset`
+
+Removes a field from the document.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { ObjectId } from "mongodb";
+import { M, model } from "mongster";
+const todoSchema = M.schema({
+  title: M.string(),
+  archivedAt: M.date().optional(),
+});
+const TodoModel = model("todos", todoSchema);
+const todoId = new ObjectId();
+// ---cut-before---
+await TodoModel.updateOne(
+  { _id: todoId },
+  { $unset: { archivedAt: "" } },
+);
+```
+
+Rules:
+
+- The path must exist in the schema.
+- The field must be optional (declared with `.optional()` or be nullable and present in the input).
+
+## `$inc` and `$mul`
+
+Increment or multiply a numeric field by a number.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { ObjectId } from "mongodb";
+import { M, model } from "mongster";
+const accountSchema = M.schema({ balance: M.number().default(0) });
+const Account = model("accounts", accountSchema);
+const accountId = new ObjectId();
+// ---cut-before---
+await Account.updateOne(
+  { _id: accountId },
+  { $inc: { balance: 50 }, $mul: { balance: 1.05 } },
+);
+```
+
+Rules:
+
+- The target field must be a number schema.
+- The value must be a number.
+
+## `$min` and `$max`
+
+Only updates the field if the new value is less than (`$min`) or greater than (`$max`) than the current value.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { ObjectId } from "mongodb";
+import { M, model } from "mongster";
+const productSchema = M.schema({
+  price: M.number().default(0),
+  stock: M.number().default(0),
+});
+const Product = model("products", productSchema);
+const productId = new ObjectId();
+// ---cut-before---
+await Product.updateOne(
+  { _id: productId },
+  { $min: { price: 5 }, $max: { stock: 100 } },
+);
+```
+
+Rules:
+
+- The path must exist in the schema.
+- The value is type-checked against the schema field (same shape as `$set`).
+- `null` is rejected unless the field was declared with `.nullable()`.
+
+## `$currentDate`
+
+Sets a field to the current date.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { ObjectId } from "mongodb";
+import { M, model } from "mongster";
+const eventSchema = M.schema({
+  name: M.string(),
+  processedAt: M.date().optional(),
+});
+const Event = model("events", eventSchema);
+const eventId = new ObjectId();
+// ---cut-before---
+await Event.updateOne(
+  { _id: eventId },
+  { $currentDate: { processedAt: true } },
+);
+```
+
+Rules:
+
+- The target field must be a date schema.
+- The value may be `true` (set to current date), `false` (no-op), `{ $type: "date" }`, or `{ $type: "timestamp" }`.
+
+## `$rename`
+
+Renames a field.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M, model } from "mongster";
+const userSchema = M.schema({
+  firstName: M.string(),
+  givenName: M.string().optional(),
+});
+const User = model("users", userSchema);
+// ---cut-before---
+await User.updateMany({}, { $rename: { firstName: "givenName" } });
+```
+
+Rules:
+
+- Both source and target paths must exist in the schema.
+- The source and target schemas must share an unwrapped type.
+
+## Array operators
+
+| Operator    | Validation rule                                                                  |
+| ----------- | -------------------------------------------------------------------------------- |
+| `$push`     | The target field must be an array schema; each item is type-checked against the element schema. |
+| `$pull`     | The target field must be an array schema; the pull condition is type-checked against the element schema. |
+| `$addToSet` | The target field must be an array schema; each item is type-checked. Supports `{ $each: [...] }`. |
+| `$pop`      | The target field must be an array schema; the value must be `-1` or `1`.        |
+| `$pullAll`  | The target field must be an array schema; the value must be an array, each element type-checked. |
+
+`$push` and `$addToSet` accept an `{ $each: [...] }` form when you want to push multiple values in one call. Each element of `$each` runs through the element schema.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { ObjectId } from "mongodb";
+import { M, model } from "mongster";
+const postSchema = M.schema({
+  title: M.string(),
+  tags: M.array(M.string()).default([]),
+});
+const Post = model("posts", postSchema);
+const postId = new ObjectId();
+// ---cut-before---
+await Post.updateOne(
+  { _id: postId },
+  {
+    $push: { tags: { $each: ["mongo", "odm"] } },
+    $addToSet: { tags: "typescript" },
+    $pull: { tags: "legacy" },
+  },
+);
+```
+
+## `$bit`
+
+Performs a bitwise update on an integer field. The value must be an object with exactly one of `and`, `or`, or `xor`.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { ObjectId } from "mongodb";
+import { M, model } from "mongster";
+const counterSchema = M.schema({ flags: M.number() });
+const Counter = model("counters", counterSchema);
+const id = new ObjectId();
+// ---cut-before---
+await Counter.updateOne({ _id: id }, { $bit: { flags: { or: 4 } } });
+// or with and / xor
+await Counter.updateOne({ _id: id }, { $bit: { flags: { and: 7 } } });
+```
+
+Rules:
+
+- The target field must be a number schema.
+- The value must be an object with exactly one of `and`, `or`, or `xor`.
+- The chosen operator value must be an integer.
+
+## How `replaceOne` and `upsertOne` fit
+
+`replaceOne` and `findOneAndReplace` use full-document parsing through `schema.parse`. The rules are the same as for a fresh insert — every required field must be present, every value type-checked.
+
+`upsertOne` is sugar for `updateOne(filter, parsedDoc, { upsert: true })`. Mongster parses the document with the schema, then splits it:
+
+- `$set` for the body fields (without `_id`),
+- `$setOnInsert: { _id }` when `_id` is present.
+
+See [Model API](/docs/api/model#upsertone-in-detail) for the upsert flow in detail.

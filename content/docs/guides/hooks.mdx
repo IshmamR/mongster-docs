@@ -50,6 +50,25 @@ User.pre("modify", (ctx) => {
 - `modify`: `updateOne`, `updateMany`, `findOneAndUpdate`, `replaceOne`, `findOneAndReplace`, `upsertOne`
 - `remove`: `deleteOne`, `deleteMany`, `findOneAndDelete`
 
+Group aliases accept a union-shaped context that mirrors every operation in the group. Only the fields relevant to the current operation are populated. Returning a context from the hook replaces the operation args, just like per-operation hooks.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M, model } from "mongster";
+const todoSchema = M.schema({
+  title: M.string(),
+  completed: M.boolean().default(false),
+});
+const Todo = model("todos", todoSchema);
+// ---cut-before---
+// Soft-delete pattern: filter out deleted docs on every write operation.
+Todo.pre("modify", (ctx) => ({
+  ...ctx,
+  filter: { ...ctx.filter, deletedAt: { $exists: false } },
+}));
+```
+
 ## Execution order
 
 When both schema and model hooks are present, the order is:

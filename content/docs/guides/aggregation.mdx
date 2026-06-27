@@ -59,28 +59,91 @@ const joined = await Post.aggregate()
     from: User,
     localField: "authorId",
     foreignField: "_id",
-    as: "authors",
+    as: "author",
   })
-  .unwind("$authors")
+  .unwind("$author")
   .project({
     _id: 0,
     title: 1,
-    authorName: "$authors.name",
+    authorName: "$author.name",
   })
   .exec();
 ```
 
 ## What is typed well today
 
-- `match`, `group`, `sort`, `limit`, `skip`, `count`
+- `match`, `group`, `sort`, `limit`, `skip`, `count`, `addFields`
 - straightforward `project` and `addFields` shapes
 - `lookup` when the `from` side is another Mongster model
 - field-path based workflows where MongoDB stages still map cleanly to known shapes
+
+## `addFields` and `count`
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+const orderSchema = M.schema({
+  quantity: M.number(),
+  unitPrice: M.number(),
+  fulfilled: M.boolean().default(false),
+});
+export const Order = model("orders", orderSchema);
+
+// @filename: totals.ts
+// ---cut-before---
+import { Order } from "./models";
+
+const totals = await Order.aggregate()
+  .match({ quantity: { $gt: 0 } })
+  .addFields({ total: { $multiply: ["$quantity", "$unitPrice"] } })
+  .exec();
+
+const fulfilled = await Order.aggregate()
+  .match({ fulfilled: true })
+  .count("done")
+  .exec();
+```
 
 ## Where to use an escape hatch
 
 Use `raw<YourType>()` on `AggregateQuery`, or `aggregateRaw<YourType>()` on the model, when you need complex operators that the current inference does not model well yet.
 
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+const orderSchema = M.schema({
+  quantity: M.number(),
+  unitPrice: M.number(),
+});
+export const Order = model("orders", orderSchema);
+
+// @filename: raw.ts
+// ---cut-before---
+import { Order } from "./models";
+
+type LineItem = { sku: string; revenue: number };
+const topLine = await Order.aggregate()
+  .match({ quantity: { $gt: 0 } })
+  .raw<LineItem[]>({
+    $project: {
+      _id: 0,
+      sku: { $literal: "ALL" },
+      revenue: { $multiply: ["$quantity", "$unitPrice"] },
+    },
+  })
+  .exec();
+```
+
+`explain()` on the aggregate query returns MongoDB's execution plan without running the cursor.
+
 ## Important limitation
 
 `lookup()` accepts Mongster model instances only, not raw collection name strings. It also returns arrays, so use `unwind()` when you want a single joined document shape.
+
+For a full method-by-method reference, see the [Aggregate API](/docs/api/aggregate).

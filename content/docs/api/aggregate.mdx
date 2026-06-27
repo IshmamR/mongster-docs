@@ -1,0 +1,206 @@
+---
+title: Aggregation Reference
+description: AggregateQuery method signatures and return types
+---
+
+`Model.aggregate(options?)` returns an `AggregateQuery` builder. Each stage is type-aware where it can be and infers the result shape so the next stage (and `exec()`) sees the right document.
+
+For workflows and design guidance, see the [Aggregation guide](/docs/guides/aggregation).
+
+## Common stages
+
+| Stage        | Method signature                                                                  | What it produces                                                            |
+| ------------ | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `match`      | `.match(filter: MongsterFilter<Doc>)`                                             | Same shape, narrows the type via the filter.                                |
+| `group`      | `.group(_id, spec: Record<string, GroupAccumulator<Doc>>)`                        | New shape keyed by `_id` with accumulator results.                          |
+| `sort`       | `.sort(sort: SchemaSort<Doc>)`                                                    | Same shape, reorders results.                                               |
+| `limit`      | `.limit(n)`                                                                       | Same shape, caps results.                                                   |
+| `skip`       | `.skip(n)`                                                                        | Same shape, drops the first `n` results.                                    |
+| `project`    | `.project(spec)`                                                                  | Reshaped to the projection's inferred shape.                                |
+| `unwind`     | `.unwind(path, options?)`                                                         | Unwinds an array field into separate documents.                             |
+| `lookup`     | `.lookup({ from, localField, foreignField, as })`                                 | Joins another Mongster model's collection.                                  |
+| `addFields`  | `.addFields(fields: AddFieldsStage<Doc>)`                                         | Adds computed fields.                                                       |
+| `count`      | `.count(name?: string)`                                                           | Reduces to `{ [name]: number }`.                                            |
+
+## Escape hatch
+
+| Stage  | Method signature                          | What it produces                                |
+| ------ | ----------------------------------------- | ----------------------------------------------- |
+| `raw`  | `.raw<ReturnType>(stage)`                 | Inserts any stage the typed builder does not model. You take responsibility for the shape, including the `ReturnType` parameter. |
+
+## Method notes
+
+### `match(filter)`
+
+Throws `QueryError` if `filter` is not a plain object.
+
+### `group(_id, spec)`
+
+- `_id` can be a field path (`"$region"`), `null`, a constant, or an expression object.
+- `spec` accepts the standard accumulator set.
+
+Common accumulators:
+
+- `$sum`, `$avg`, `$min`, `$max`, `$count`
+- `$first`, `$last`
+- `$push`, `$addToSet`
+
+Advanced accumulators:
+
+- `$top`, `$topN`, `$bottom`, `$bottomN`
+- `$percentile`, `$median`
+- `$stdDevPop`, `$stdDevSamp`
+- `$minN`, `$maxN`, `$firstN`, `$lastN`
+- `$concatArrays`, `$mergeObjects`
+
+### `project(spec)`
+
+Reshapes the document according to `spec`. Mongster distinguishes between inclusion keys (`1`), exclusion keys (`0`), and computed fields (anything else). Computed fields use `$$field` references to other document paths.
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+const saleSchema = M.schema({
+  region: M.string(),
+  total: M.number(),
+});
+export const Sale = model("sales", saleSchema);
+
+// @filename: aggregate.ts
+// ---cut-before---
+import { Sale } from "./models";
+
+const out = await Sale.aggregate()
+  .match({ region: "us-east" })
+  .project({
+    _id: 0,
+    region: 1,
+    totalInCents: { $multiply: ["$total", 100] },
+  })
+  .exec();
+```
+
+### `unwind(path, options?)`
+
+`path` must be a `$$fieldPath` literal. Pass `options.preserveNullAndEmptyArrays` and/or `options.includeArrayIndex` when needed.
+
+### `lookup({ from, localField, foreignField, as })`
+
+`from` must be a Mongster model instance (not a collection name string). `as` is the output field name; you usually pair `lookup` with `unwind` to get a single joined document shape.
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+const userSchema = M.schema({ name: M.string() });
+export const User = model("users", userSchema);
+const postSchema = M.schema({
+  title: M.string(),
+  authorId: M.objectId(),
+});
+export const Post = model("posts", postSchema);
+
+// @filename: lookup.ts
+// ---cut-before---
+import { Post, User } from "./models";
+
+const joined = await Post.aggregate()
+  .lookup({
+    from: User,
+    localField: "authorId",
+    foreignField: "_id",
+    as: "author",
+  })
+  .unwind("$author")
+  .exec();
+```
+
+### `addFields(fields)`
+
+Like `project`, but preserves existing fields and adds new ones. The argument is a record of field names to expressions.
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+const orderSchema = M.schema({
+  quantity: M.number(),
+  unitPrice: M.number(),
+});
+export const Order = model("orders", orderSchema);
+
+// @filename: addfields.ts
+// ---cut-before---
+import { Order } from "./models";
+
+const totals = await Order.aggregate()
+  .addFields({ total: { $multiply: ["$quantity", "$unitPrice"] } })
+  .exec();
+```
+
+### `count(name?)`
+
+Shortcut for `{ $count: name }`. Defaults to `"count"`.
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+const todoSchema = M.schema({ completed: M.boolean() });
+export const Todo = model("todos", todoSchema);
+
+// @filename: count.ts
+// ---cut-before---
+import { Todo } from "./models";
+
+const result = await Todo.aggregate().match({ completed: true }).count("done").exec();
+// result: { done: number }[]
+```
+
+### `raw<ReturnType>(stage)`
+
+Use this when the typed builder cannot model a stage. You take responsibility for the shape, including the return type parameter.
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+const eventSchema = M.schema({ kind: M.string() });
+export const Event = model("events", eventSchema);
+
+// @filename: raw.ts
+// ---cut-before---
+import { Event } from "./models";
+
+type Bucket = { _id: string; count: number };
+const out = await Event.aggregate()
+  .match({ kind: "click" })
+  .raw<Bucket>({
+    $bucket: {
+      groupBy: "$kind",
+      boundaries: [0, 1, 2],
+      default: "other",
+      output: { count: { $sum: 1 } },
+    },
+  })
+  .exec();
+```
+
+## Execution
+
+| Method            | Returns              | Notes                                                                  |
+| ----------------- | -------------------- | ---------------------------------------------------------------------- |
+| `exec()`          | `Promise<Doc[]>`     | Runs the cursor and returns all results.                               |
+| `.then` / `.catch` | thenable            | Lets you `await q` directly. Call `.exec()` first if you need `.finally()`. |
+| `explain()`       | `Promise<Document>`  | Returns the MongoDB `explain` output without running the cursor.       |

@@ -46,6 +46,7 @@ console.log(posts[0].authorId);
 - Array refs are not populatable yet.
 - Nested populate paths are not supported.
 - If the lookup does not match anything, Mongster normalizes the populated field back to `null`.
+- Trying to populate a non-ref field raises a `QueryError` whose message names the offending field and points you at `.ref(() => Model)`.
 
 ## Select only what you need
 

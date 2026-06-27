@@ -48,6 +48,91 @@ const rawCollection = User.getCollection();
 
 Use `insertOne` and `insertMany` when you want MongoDB's raw write result. Use `createOne` and `createMany` when you want the created documents back.
 
+## Common write operations
+
+### `replaceOne` and friends
+
+`replaceOne`, `findOneAndReplace`, `findOneAndUpdate`, and `findOneAndDelete` all run through the schema and return a typed result.
+
+```ts twoslash
+// @strict: true
+// @types: node
+
+// @filename: models.ts
+import { M, model } from "mongster";
+const todoSchema = M.schema({
+  title: M.string(),
+  completed: M.boolean().default(false),
+});
+export const Todo = model("todos", todoSchema);
+
+// @filename: writes.ts
+import { ObjectId } from "mongodb";
+// ---cut-before---
+import { Todo } from "./models";
+const todoId = new ObjectId();
+
+await Todo.replaceOne(
+  { _id: todoId },
+  { title: "Rewrite the docs", completed: false },
+);
+
+const updated = await Todo.findOneAndUpdate(
+  { _id: todoId },
+  { $set: { completed: true } },
+  { includeResultMetadata: true },
+);
+
+await Todo.findOneAndDelete({ _id: todoId }, { includeResultMetadata: true });
+```
+
+> [!NOTE]
+> `findOneAndUpdate`, `findOneAndReplace`, and `findOneAndDelete` require `includeResultMetadata: true` in `options` for the typed return shape. The MongoDB driver enforces this for typed return values.
+
+### `upsertOne`
+
+`upsertOne(filter, doc)` parses the document with the schema and routes the body into `$set` plus `$setOnInsert: { _id }`. Use it when you have a natural unique key and want a single round trip.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { M, model } from "mongster";
+const userSchema = M.schema({
+  email: M.string().uniqueIndex(),
+  name: M.string(),
+});
+const User = model("users", userSchema);
+// ---cut-before---
+await User.upsertOne(
+  { email: "alice@example.com" },
+  { email: "alice@example.com", name: "Alice" },
+);
+```
+
+### `bulkWrite`
+
+`bulkWrite(operations, options)` forwards an array of write operations to the driver. Mongster triggers `syncIndexes()` for the model before the call if it has not run yet, and fires the `bulkWrite` hook with the operations array.
+
+```ts twoslash
+// @strict: true
+// @types: node
+import { ObjectId } from "mongodb";
+import { M, model } from "mongster";
+const todoSchema = M.schema({
+  title: M.string(),
+  completed: M.boolean().default(false),
+});
+const Todo = model("todos", todoSchema);
+const id = new ObjectId();
+// ---cut-before---
+await Todo.bulkWrite([
+  { updateOne: { filter: { _id: id }, update: { $set: { completed: true } } } },
+  { deleteOne: { filter: { completed: true } } },
+]);
+```
+
+For typed aggregations, see the [Aggregation guide](/docs/guides/aggregation) and the [Aggregate API](/docs/api/aggregate).
+
 ## Transaction-scoped models
 
 Inside `mongster.transaction()`, call `ctx.use(Model)` to get a transaction-scoped model with the same surface area and the session already injected.
